@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
+import { Comment } from '../../comments/entities/comment.entity';
 import { Exhibit } from '../../exhibits/entities/exhibit.entity';
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
@@ -27,6 +28,9 @@ export class User {
     description: 'List of exhibits created by the user',
   })
   exhibits: Exhibit[];
+
+  @OneToMany(() => Comment, (comment) => comment.user)
+  comments: Comment[];
 
   @ApiProperty({
     example: '2026-02-23T15:00:00.000Z',

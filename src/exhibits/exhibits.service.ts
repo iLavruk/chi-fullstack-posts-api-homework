@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Repository } from 'typeorm';
+import { PostCreatedEvent, PostsGateway } from '../realtime/posts.gateway';
 import { CreateExhibitDto } from './dto/create-exhibit.dto';
 import { Exhibit } from './entities/exhibit.entity';
 
@@ -15,6 +16,7 @@ export class ExhibitsService {
   constructor(
     @InjectRepository(Exhibit)
     private readonly exhibitsRepository: Repository<Exhibit>,
+    private readonly postsGateway: PostsGateway,
   ) {}
 
   async create(
@@ -28,7 +30,14 @@ export class ExhibitsService {
       imagePath: imageFileName ? `/uploads/${imageFileName}` : null,
     });
 
-    return this.exhibitsRepository.save(exhibit);
+    const savedExhibit = await this.exhibitsRepository.save(exhibit);
+    const createdExhibit = await this.findOne(savedExhibit.id);
+
+    this.postsGateway.emitPostCreated(
+      this.buildPostCreatedEvent(createdExhibit),
+    );
+
+    return createdExhibit;
   }
 
   async findAll(): Promise<Exhibit[]> {
@@ -61,5 +70,21 @@ export class ExhibitsService {
       const filePath = join(process.cwd(), 'uploads', fileName);
       await unlink(filePath).catch(() => undefined);
     }
+  }
+
+  private buildPostCreatedEvent(exhibit: Exhibit): PostCreatedEvent {
+    return {
+      id: exhibit.id,
+      description: exhibit.description,
+      imagePath: exhibit.imagePath,
+      userId: exhibit.userId,
+      user: {
+        id: exhibit.user.id,
+        email: exhibit.user.email,
+        name: exhibit.user.name,
+        createdAt: exhibit.user.createdAt,
+      },
+      createdAt: exhibit.createdAt,
+    };
   }
 }
